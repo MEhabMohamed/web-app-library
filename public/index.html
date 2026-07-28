@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Web App Library</title>
+  <!-- Google Fonts: Inter & Outfit -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Lucide Icons for high-end look -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Custom Vanilla CSS -->
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+  <!-- Dynamic Fluid Space Background -->
+  <div class="space-bg">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+  </div>
+
+  <!-- Main Layout Container -->
+  <div class="wrapper">
+    <!-- Physical Phone Shell Mockup -->
+    <div class="phone-shell">
+      
+      <!-- Screen Notch / Dynamic Island -->
+      <div class="phone-notch">
+        <div class="camera-lens"></div>
+        <div class="speaker-grill"></div>
+      </div>
+
+      <!-- Phone Screen Area -->
+      <div class="phone-screen">
+        
+        <!-- Status Bar -->
+        <div class="status-bar">
+          <div class="status-left">
+            <span class="status-time" id="live-clock">12:00</span>
+          </div>
+          <div class="status-right">
+            <i data-lucide="signal" class="status-icon"></i>
+            <i data-lucide="wifi" class="status-icon"></i>
+            <i data-lucide="battery" class="status-icon"></i>
+          </div>
+        </div>
+
+        <!-- Phone Content Area -->
+        <div class="screen-content">
+          <!-- Screen Header: Title and Search -->
+          <div class="screen-header">
+            <h1 class="phone-title">App Library</h1>
+            <div class="search-row">
+              <div class="search-bar">
+                <i data-lucide="search" class="search-icon"></i>
+                <input type="text" id="search-input" placeholder="Search apps...">
+              </div>
+              <button class="theme-toggle-btn" id="theme-toggle-btn" onclick="toggleThemePanel(event)" title="Change Theme">
+                <i data-lucide="palette"></i>
+              </button>
+            </div>
+            <!-- Sliding Theme Options Panel -->
+            <div class="theme-panel" id="theme-panel">
+              <button class="theme-opt active" data-theme="nebula" onclick="selectTheme('nebula')" style="--theme-color: #5856d6;" title="Nebula Theme"></button>
+              <button class="theme-opt" data-theme="aurora" onclick="selectTheme('aurora')" style="--theme-color: #30d158;" title="Aurora Theme"></button>
+              <button class="theme-opt" data-theme="sunset" onclick="selectTheme('sunset')" style="--theme-color: #ff9f0a;" title="Sunset Theme"></button>
+              <button class="theme-opt" data-theme="midnight" onclick="selectTheme('midnight')" style="--theme-color: #0a84ff;" title="Midnight Theme"></button>
+              <button class="theme-opt" data-theme="cyberpunk" onclick="selectTheme('cyberpunk')" style="--theme-color: #ff007f;" title="Cyberpunk Theme"></button>
+            </div>
+          </div>
+
+          <!-- Horizontal Swipeable Pages Viewport -->
+          <div class="pages-viewport" id="pages-viewport">
+            <div class="pages-container" id="apps-container">
+              <!-- Dynamically populated page grids will go here -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Phone Footer Navigation Bar & Dock -->
+        <div class="phone-footer">
+          <!-- Page Indicators -->
+          <div class="page-indicators" id="page-indicators">
+            <!-- Dynamic indicator dots go here -->
+          </div>
+
+          <!-- Dock Container -->
+          <div class="phone-dock">
+            <div class="dock-inner">
+              <a href="#" class="dock-item" onclick="openAddModal(event)">
+                <div class="dock-icon add-btn">
+                  <i data-lucide="plus"></i>
+                </div>
+                <span class="dock-label">Add App</span>
+              </a>
+              <!-- Hardcoded utility shortcuts for mobile feeling -->
+              <a href="https://google.com" target="_blank" class="dock-item">
+                <div class="dock-icon safari-btn">
+                  <i data-lucide="compass"></i>
+                </div>
+                <span class="dock-label">Browser</span>
+              </a>
+              <a href="https://github.com" target="_blank" class="dock-item">
+                <div class="dock-icon github-btn">
+                  <i data-lucide="github"></i>
+                </div>
+                <span class="dock-label">GitHub</span>
+              </a>
+            </div>
+          </div>
+
+          <!-- Bottom Footer Bar (contains admin link) -->
+          <div class="screen-bottom-bar">
+            <a href="#" id="admin-trigger" class="admin-link">
+              <i data-lucide="shield-alert" class="admin-link-icon"></i>
+              <span id="admin-btn-text">Admin Panel</span>
+            </a>
+            <div class="home-indicator"></div>
+          </div>
+        </div>
+
+        <!-- Admin Panel sliding drawer overlay -->
+        <div class="drawer-overlay" id="admin-drawer-overlay">
+          <div class="drawer-panel" id="admin-drawer">
+            <div class="drawer-handle"></div>
+            
+            <!-- Auth Mode View -->
+            <div class="drawer-content active" id="auth-view">
+              <h2 class="drawer-title">Admin Authentication</h2>
+              <p class="drawer-subtitle">Enter your password to access admin settings</p>
+              
+              <form id="admin-login-form" onsubmit="submitLogin(event)">
+                <div class="form-group" style="position: relative;">
+                  <input type="password" id="admin-password-input" required placeholder="••••••••" style="padding-right: 44px; width: 100%;">
+                  <button type="button" class="view-pass-btn" onclick="togglePassVisibility('admin-password-input')" style="position: absolute; right: 12px; top: 50%; transform: translateY(-50%); background: transparent; border: none; color: var(--text-muted); cursor: pointer; display: flex; align-items: center; justify-content: center;">
+                    <i data-lucide="eye" style="width: 18px; height: 18px;"></i>
+                  </button>
+                </div>
+                <div class="form-actions">
+                  <button type="button" class="form-btn cancel" onclick="closeAdminDrawer()">Close</button>
+                  <button type="submit" class="form-btn confirm">Unlock</button>
+                </div>
+              </form>
+            </div>
+
+            <!-- Logged In Admin Mode View -->
+            <div class="drawer-content" id="admin-dashboard-view">
+              <h2 class="drawer-title">Admin Settings</h2>
+              <div class="admin-status-badge">
+                <i data-lucide="shield-check"></i> Connected as Admin
+              </div>
+
+              <!-- Pending Requests Queue -->
+              <div class="pending-requests-section">
+                <h3 class="requests-title">Pending App Requests</h3>
+                <div class="requests-list" id="requests-list">
+                  <div class="no-requests">No pending requests</div>
+                </div>
+              </div>
+
+              <div class="admin-controls">
+                <!-- Toggle Edit/Jiggle Mode -->
+                <div class="control-row">
+                  <div class="control-info">
+                    <h3>Toggle Edit Mode</h3>
+                    <p>Enable jiggle and drag-and-drop to remove/reorder apps</p>
+                  </div>
+                  <label class="switch-toggle">
+                    <input type="checkbox" id="edit-mode-toggle" onchange="toggleEditMode(this.checked)">
+                    <span class="switch-slider"></span>
+                  </label>
+                </div>
+
+                <!-- Change Password button -->
+                <button class="admin-action-btn" onclick="showPasswordChangeForm()">
+                  <i data-lucide="key-round"></i>
+                  Change Admin Password
+                </button>
+                
+                <!-- Logout Button -->
+                <button class="admin-action-btn danger" onclick="logoutAdmin()">
+                  <i data-lucide="log-out"></i>
+                  Logout
+                </button>
+              </div>
+            </div>
+       
+            <!-- Change Password Form View -->
+            <div class="drawer-content" id="change-passcode-view">
+              <h2 class="drawer-title">Change Password</h2>
+              <p class="drawer-subtitle">Use a secure password containing letters, numbers, and symbols</p>
+              
+              <form id="change-passcode-form" onsubmit="submitChangePassword(event)">
+                <div class="form-group" style="position: relative;">
+                  <label for="current-password">Current Password</label>
+                  <input type="password" id="current-password" required placeholder="••••••••">
+                </div>
+                <div class="form-group">
+                  <label for="new-password">New Password</label>
+                  <input type="password" id="new-password" required placeholder="••••••••">
+                </div>
+                <div class="form-group">
+                  <label for="confirm-password">Confirm New Password</label>
+                  <input type="password" id="confirm-password" required placeholder="••••••••">
+                </div>
+                
+                <div class="form-actions">
+                  <button type="button" class="form-btn cancel" onclick="showDashboardView()">Cancel</button>
+                  <button type="submit" class="form-btn confirm">Save Password</button>
+                </div>
+              </form>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- Add New App Modal Overlay -->
+        <div class="modal-overlay" id="add-app-modal">
+          <div class="modal-card">
+            <div class="modal-header">
+              <h2>Add Web Shortcut</h2>
+              <button class="modal-close" onclick="closeAddModal()"><i data-lucide="x"></i></button>
+            </div>
+            <form id="add-app-form" onsubmit="submitAddApp(event)" enctype="multipart/form-data">
+              <!-- User Email Field (Shown only to non-logged users) -->
+              <div class="form-group" id="app-email-group">
+                <label for="app-email">Your Email Address</label>
+                <input type="email" id="app-email" placeholder="e.g. user@example.com">
+              </div>
+
+              <div class="form-group">
+                <label for="app-name">App Name</label>
+                <input type="text" id="app-name" required placeholder="e.g. Google Search">
+              </div>
+
+              <div class="form-group">
+                <label for="app-link">App URL Link</label>
+                <input type="url" id="app-link" required placeholder="https://google.com">
+              </div>
+
+              <!-- Thumbnail Option Toggle -->
+              <div class="form-group">
+                <label>App Icon Thumbnail</label>
+                <div class="thumbnail-options">
+                  <label class="thumb-opt-label">
+                    <input type="radio" name="thumb-type" value="file" checked onchange="toggleThumbInput('file')">
+                    <span>Upload Image</span>
+                  </label>
+                  <label class="thumb-opt-label">
+                    <input type="radio" name="thumb-type" value="url" onchange="toggleThumbInput('url')">
+                    <span>Image URL</span>
+                  </label>
+                </div>
+              </div>
+
+              <!-- File upload field -->
+              <div class="form-group" id="thumb-file-group">
+                <div class="file-drop-zone" id="drop-zone">
+                  <i data-lucide="image-up" class="drop-zone-icon"></i>
+                  <p>Drag & drop or click to upload</p>
+                  <span class="file-limit">PNG, JPG, WEBP (Max 5MB)</span>
+                  <input type="file" id="app-thumbnail-file" name="thumbnailFile" accept="image/*">
+                  <div class="file-preview-container" id="file-preview-container">
+                    <img id="file-preview" src="#" alt="Preview">
+                    <span id="file-name-label">filename.png</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Image URL field -->
+              <div class="form-group hidden" id="thumb-url-group">
+                <input type="url" id="app-thumbnail-url" name="thumbnailUrl" placeholder="https://example.com/icon.png">
+              </div>
+
+              <div class="modal-footer">
+                <button type="button" class="form-btn cancel" onclick="closeAddModal()">Cancel</button>
+                <button type="submit" class="form-btn confirm">Add Shortcut</button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <!-- Edit New App Modal Overlay -->
+        <div class="modal-overlay" id="edit-app-modal">
+          <div class="modal-card">
+            <div class="modal-header">
+              <h2>Edit Web Shortcut</h2>
+              <button class="modal-close" onclick="closeEditModal()"><i data-lucide="x"></i></button>
+            </div>
+            <form id="edit-app-form" onsubmit="submitEditApp(event)" enctype="multipart/form-data">
+              <input type="hidden" id="edit-app-id">
+              <div class="form-group">
+                <label for="edit-app-name">App Name</label>
+                <input type="text" id="edit-app-name" required placeholder="e.g. Google Search">
+              </div>
+
+              <div class="form-group">
+                <label for="edit-app-link">App URL Link</label>
+                <input type="url" id="edit-app-link" required placeholder="https://google.com">
+              </div>
+
+              <!-- Thumbnail Option Toggle -->
+              <div class="form-group">
+                <label>App Icon Thumbnail</label>
+                <div class="thumbnail-options">
+                  <label class="thumb-opt-label">
+                    <input type="radio" name="edit-thumb-type" id="edit-thumb-type-file" value="file" checked onchange="toggleEditThumbInput('file')">
+                    <span>Upload Image</span>
+                  </label>
+                  <label class="thumb-opt-label">
+                    <input type="radio" name="edit-thumb-type" id="edit-thumb-type-url" value="url" onchange="toggleEditThumbInput('url')">
+                    <span>Image URL</span>
+                  </label>
+                </div>
+              </div>
+
+              <!-- File upload field -->
+              <div class="form-group" id="edit-thumb-file-group">
+                <div class="file-drop-zone" id="edit-drop-zone">
+                  <i data-lucide="image-up" class="drop-zone-icon"></i>
+                  <p>Drag & drop or click to upload</p>
+                  <span class="file-limit">PNG, JPG, WEBP (Max 5MB)</span>
+                  <input type="file" id="edit-app-thumbnail-file" name="thumbnailFile" accept="image/*">
+                  <div class="file-preview-container" id="edit-file-preview-container">
+                    <img id="edit-file-preview" src="#" alt="Preview">
+                    <span id="edit-file-name-label">filename.png</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Image URL field -->
+              <div class="form-group hidden" id="edit-thumb-url-group">
+                <input type="url" id="edit-app-thumbnail-url" name="thumbnailUrl" placeholder="https://example.com/icon.png">
+              </div>
+
+              <div class="modal-footer">
+                <button type="button" class="form-btn cancel" onclick="closeEditModal()">Cancel</button>
+                <button type="submit" class="form-btn confirm">Save Changes</button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <!-- Toast Notification System -->
+        <div id="toast-container"></div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- Client-side application script -->
+  <script src="js/app.js"></script>
+</body>
+</html>
