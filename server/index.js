@@ -36,16 +36,8 @@ if (!fs.existsSync(uploadDir)) {
   fs.mkdirSync(uploadDir, { recursive: true });
 }
 
-// Multer Storage Configuration for App Thumbnails
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, uploadDir);
-  },
-  filename: (req, file, cb) => {
-    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9);
-    cb(null, uniqueSuffix + path.extname(file.originalname));
-  }
-});
+// Multer Storage Configuration for App Thumbnails - store in memory for Base64 conversion
+const storage = multer.memoryStorage();
 
 const upload = multer({ 
   storage,
@@ -130,14 +122,29 @@ app.post('/api/auth/change-password', verifyAdminToken, async (req, res) => {
   }
 });
 
+// Database connection status check
+app.get('/api/status', async (req, res) => {
+  try {
+    await query("SELECT 1");
+    res.json({ databaseConnected: true });
+  } catch (err) {
+    res.json({ databaseConnected: false });
+  }
+});
+
 // Get Apps
 app.get('/api/apps', async (req, res) => {
   try {
     const result = await query("SELECT * FROM apps ORDER BY LOWER(name) ASC");
     res.json(result.rows);
   } catch (err) {
-    console.error('Get apps error:', err.message);
-    res.status(500).json({ error: 'Server error' });
+    console.error('Get apps error (falling back to defaults):', err.message);
+    // Return standard default apps for demo mode when database is offline
+    res.json([
+      { id: -1, name: "Google", link: "https://google.com", thumbnail: "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=128&h=128&fit=crop&q=80", position: 0 },
+      { id: -2, name: "GitHub", link: "https://github.com", thumbnail: "https://images.unsplash.com/photo-1618401471353-b98afee0b2eb?w=128&h=128&fit=crop&q=80", position: 1 },
+      { id: -3, name: "YouTube", link: "https://youtube.com", thumbnail: "https://images.unsplash.com/photo-1611162617213-7d7a39e9b1d7?w=128&h=128&fit=crop&q=80", position: 2 }
+    ]);
   }
 });
 
@@ -170,7 +177,8 @@ app.post('/api/apps', upload.single('thumbnailFile'), async (req, res) => {
   // Determine thumbnail path/url
   let thumbnail = '';
   if (req.file) {
-    thumbnail = `/uploads/${req.file.filename}`;
+    const b64 = req.file.buffer.toString('base64');
+    thumbnail = `data:${req.file.mimetype};base64,${b64}`;
   } else if (thumbnailUrl) {
     thumbnail = thumbnailUrl;
   } else {
@@ -217,7 +225,8 @@ app.put('/api/apps/:id', verifyAdminToken, upload.single('thumbnailFile'), async
   // Determine thumbnail path/url
   let thumbnail = thumbnailUrl || '';
   if (req.file) {
-    thumbnail = `/uploads/${req.file.filename}`;
+    const b64 = req.file.buffer.toString('base64');
+    thumbnail = `data:${req.file.mimetype};base64,${b64}`;
   }
 
   try {
@@ -411,13 +420,13 @@ app.get('*', (req, res) => {
 const startServer = async () => {
   try {
     await setupTables();
-    app.listen(PORT, () => {
-      console.log(`Server running on port ${PORT}`);
-    });
   } catch (err) {
-    console.error('Database setup failed. Unable to start server:', err.message);
-    process.exit(1);
+    console.error('Database setup failed. Running in degraded mode:', err.message);
   }
+  
+  app.listen(PORT, () => {
+    console.log(`Server running on port ${PORT}`);
+  });
 };
 
 startServer();

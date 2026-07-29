@@ -20,6 +20,12 @@ const dbConfig = {
 const dbName = process.env.DB_DATABASE || 'web_app_library_db';
 
 async function initDatabase() {
+  // If connection is via DATABASE_URL, skip creating database as it should already exist
+  if (process.env.DATABASE_URL) {
+    console.log('Using DATABASE_URL connection. Skipping database check/creation step.');
+    return;
+  }
+
   // Connect to default 'postgres' database to check/create the target database
   const client = new pg.Client({
     ...dbConfig,
@@ -47,10 +53,25 @@ async function initDatabase() {
 }
 
 // Pool connected to the target database
-const pool = new pg.Pool({
-  ...dbConfig,
-  database: dbName
-});
+const isProduction = process.env.NODE_ENV === 'production';
+const isUnixSocket = dbConfig.host && dbConfig.host.startsWith('/');
+
+const sslConfig = (isProduction || process.env.DB_SSL === 'true') && !isUnixSocket
+  ? { rejectUnauthorized: false }
+  : false;
+
+const poolConfig = process.env.DATABASE_URL
+  ? {
+      connectionString: process.env.DATABASE_URL,
+      ssl: isProduction || process.env.DB_SSL === 'true' ? { rejectUnauthorized: false } : false
+    }
+  : {
+      ...dbConfig,
+      database: dbName,
+      ssl: sslConfig
+    };
+
+const pool = new pg.Pool(poolConfig);
 
 export const query = (text, params) => pool.query(text, params);
 

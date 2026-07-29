@@ -1566,3 +1566,45 @@ body {
   width: 14px;
   height: 14px;
 }
+
+/* --- Database Offline Banner --- */
+.offline-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: rgba(255, 59, 48, 0.15);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 59, 48, 0.25);
+  border-radius: 12px;
+  padding: 10px 16px;
+  margin: 10px 20px 0 20px;
+  box-shadow: 0 4px 12px rgba(255, 59, 48, 0.1);
+  animation: fadeIn 0.4s ease;
+  z-index: 5;
+}
+
+.banner-icon {
+  width: 20px;
+  height: 20px;
+  color: #ff453a;
+  flex-shrink: 0;
+}
+
+.banner-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.banner-text strong {
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 600;
+  color: #ff453a;
+}
+
+.banner-text span {
+  font-size: 10px;
+  color: rgba(255, 255, 255, 0.7);
+  line-height: 1.3;
+}

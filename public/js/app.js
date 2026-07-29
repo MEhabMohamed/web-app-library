@@ -33,6 +33,7 @@ const changePasscodeView = document.getElementById('change-passcode-view');
 window.addEventListener('DOMContentLoaded', () => {
   initClock();
   initTheme();
+  checkDatabaseStatus();
   checkAuthStatus();
   fetchApps();
   setupEventListeners();
@@ -1093,5 +1094,43 @@ async function submitEditApp(e) {
     fetchApps(); // Reload app shortcuts
   } catch (err) {
     showToast(err.message, 'error');
+  }
+}
+
+// --- Check database connection status ---
+async function checkDatabaseStatus() {
+  try {
+    const res = await fetch(`${API_BASE}/api/status`);
+    if (res.ok) {
+      const data = await res.json();
+      if (!data.databaseConnected) {
+        showOfflineBanner();
+      }
+    }
+  } catch (err) {
+    console.error('Failed to check database status:', err);
+    showOfflineBanner();
+  }
+}
+
+// Inject glassmorphic offline database banner
+function showOfflineBanner() {
+  if (document.getElementById('db-offline-banner')) return;
+
+  const banner = document.createElement('div');
+  banner.id = 'db-offline-banner';
+  banner.className = 'offline-banner';
+  banner.innerHTML = `
+    <i data-lucide="database-backup" class="banner-icon"></i>
+    <div class="banner-text">
+      <strong>Demo Mode Active</strong>
+      <span>Database offline. Configure DATABASE_URL to save shortcuts.</span>
+    </div>
+  `;
+
+  const screenContent = document.querySelector('.screen-content');
+  if (screenContent) {
+    screenContent.insertBefore(banner, screenContent.firstChild);
+    lucide.createIcons();
   }
 }

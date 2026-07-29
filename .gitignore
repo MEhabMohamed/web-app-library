@@ -3,3 +3,4 @@ node_modules
 history.md
 public/uploads/*
 !public/uploads/.gitkeep
+render.yaml
