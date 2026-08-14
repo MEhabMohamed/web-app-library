@@ -1177,8 +1177,8 @@ function initPullToRefresh() {
     isPulling = true;
     isVerticalDrag = false;
     preventAppClick = false;
-    startY = e.clientY || (e.touches && e.touches[0].clientY);
-    startX = e.clientX || (e.touches && e.touches[0].clientX);
+    startY = (e.clientY !== undefined) ? e.clientY : (e.touches && e.touches[0] ? e.touches[0].clientY : 0);
+    startX = (e.clientX !== undefined) ? e.clientX : (e.touches && e.touches[0] ? e.touches[0].clientX : 0);
     pullDistance = 0;
 
     // Clear animations during manual drag
@@ -1189,8 +1189,8 @@ function initPullToRefresh() {
   const moveDrag = (e) => {
     if (!isPulling || isRefreshing) return;
 
-    const currentY = e.clientY || (e.touches && e.touches[0].clientY);
-    const currentX = e.clientX || (e.touches && e.touches[0].clientX);
+    const currentY = (e.clientY !== undefined) ? e.clientY : (e.touches && e.touches[0] ? e.touches[0].clientY : 0);
+    const currentX = (e.clientX !== undefined) ? e.clientX : (e.touches && e.touches[0] ? e.touches[0].clientX : 0);
 
     const diffY = currentY - startY;
     const diffX = currentX - startX;
