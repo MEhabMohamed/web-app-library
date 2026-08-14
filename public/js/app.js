@@ -37,6 +37,7 @@ window.addEventListener('DOMContentLoaded', () => {
   checkAuthStatus();
   fetchApps();
   setupEventListeners();
+  initPullToRefresh();
 });
 
 // --- Live Clock ---
@@ -1133,4 +1134,156 @@ function showOfflineBanner() {
     screenContent.insertBefore(banner, screenContent.firstChild);
     lucide.createIcons();
   }
+}
+
+// --- Pull-to-Refresh Gesture Handler ---
+function initPullToRefresh() {
+  const screenContent = document.querySelector('.screen-content');
+  const pullIndicator = document.getElementById('pull-indicator');
+
+  if (!screenContent || !pullIndicator) return;
+
+  let isPulling = false;
+  let startY = 0;
+  let startX = 0;
+  let pullDistance = 0;
+  let isRefreshing = false;
+  const PULL_THRESHOLD = 60; // Pixels required to trigger refresh
+  const MAX_PULL = 100; // Cap pulling distance
+
+  const startDrag = (e) => {
+    // Disable during edit mode (jiggling) and when already loading
+    if (isEditMode || isRefreshing) return;
+
+    // Ignore events originating from inputs, buttons, panels, or badges
+    if (e.target.closest('input') || 
+        e.target.closest('button') || 
+        e.target.closest('form') || 
+        e.target.closest('.drawer-panel') || 
+        e.target.closest('.modal-card') ||
+        e.target.closest('.theme-panel') ||
+        e.target.closest('.delete-badge') ||
+        e.target.closest('.edit-badge')) {
+      return;
+    }
+
+    isPulling = true;
+    startY = e.clientY || (e.touches && e.touches[0].clientY);
+    startX = e.clientX || (e.touches && e.touches[0].clientX);
+    pullDistance = 0;
+
+    // Clear animations during manual drag
+    screenContent.style.transition = 'none';
+    pullIndicator.style.transition = 'none';
+  };
+
+  const moveDrag = (e) => {
+    if (!isPulling || isRefreshing) return;
+
+    const currentY = e.clientY || (e.touches && e.touches[0].clientY);
+    const currentX = e.clientX || (e.touches && e.touches[0].clientX);
+
+    const diffY = currentY - startY;
+    const diffX = currentX - startX;
+
+    // Pulling up is standard scrolling, ignore it
+    if (diffY <= 0) return;
+
+    // If movement is predominantly horizontal, cancel pull to let swipe pagination work
+    if (Math.abs(diffX) > Math.abs(diffY)) {
+      cancelDrag();
+      return;
+    }
+
+    // Prevent default scroll behavior
+    if (e.cancelable) e.preventDefault();
+
+    // Apply damping curve to pull distance
+    pullDistance = Math.min(MAX_PULL, diffY * 0.45);
+
+    // Apply visual translation
+    screenContent.style.transform = `translateY(${pullDistance}px)`;
+    
+    // Scale, rotate, and fade indicator
+    pullIndicator.style.opacity = Math.min(1, pullDistance / PULL_THRESHOLD);
+    const scale = Math.min(1.1, 0.7 + (pullDistance / PULL_THRESHOLD) * 0.35);
+    const rotation = pullDistance * 6;
+    pullIndicator.style.transform = `translateX(-50%) scale(${scale}) rotate(${rotation}deg)`;
+
+    // Toggle threshold classes
+    if (pullDistance >= PULL_THRESHOLD) {
+      pullIndicator.classList.add('ready');
+    } else {
+      pullIndicator.classList.remove('ready');
+    }
+  };
+
+  const endDrag = async () => {
+    if (!isPulling) return;
+    isPulling = false;
+
+    // Re-enable smooth transition timings
+    screenContent.style.transition = 'transform 0.4s cubic-bezier(0.16, 1, 0.3, 1)';
+    pullIndicator.style.transition = 'transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.4s cubic-bezier(0.16, 1, 0.3, 1)';
+
+    if (pullDistance >= PULL_THRESHOLD) {
+      isRefreshing = true;
+      pullIndicator.classList.remove('ready');
+      pullIndicator.classList.add('refreshing');
+
+      // Standby translation during active request
+      screenContent.style.transform = `translateY(${PULL_THRESHOLD}px)`;
+      pullIndicator.style.transform = 'translateX(-50%) scale(1)';
+      pullIndicator.style.opacity = '1';
+
+      const fetchStart = Date.now();
+      try {
+        await fetchApps();
+      } catch (err) {
+        console.error('Failed to refresh data:', err);
+      }
+
+      // Maintain loading state for at least 800ms to allow animation to feel premium
+      const elapsed = Date.now() - fetchStart;
+      const delay = Math.max(0, 800 - elapsed);
+
+      setTimeout(() => {
+        resetPTR();
+      }, delay);
+    } else {
+      resetPTR();
+    }
+  };
+
+  const cancelDrag = () => {
+    if (!isPulling) return;
+    isPulling = false;
+    screenContent.style.transition = 'transform 0.4s cubic-bezier(0.16, 1, 0.3, 1)';
+    pullIndicator.style.transition = 'transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.4s cubic-bezier(0.16, 1, 0.3, 1)';
+    resetPTR();
+  };
+
+  const resetPTR = () => {
+    isRefreshing = false;
+    screenContent.style.transform = 'translateY(0)';
+    pullIndicator.style.transform = 'translateX(-50%) scale(0.7)';
+    pullIndicator.style.opacity = '0';
+    pullIndicator.classList.remove('ready');
+    pullIndicator.classList.remove('refreshing');
+  };
+
+  // Attach touch listeners
+  screenContent.addEventListener('touchstart', startDrag, { passive: false });
+  screenContent.addEventListener('touchmove', moveDrag, { passive: false });
+  screenContent.addEventListener('touchend', endDrag);
+  screenContent.addEventListener('touchcancel', cancelDrag);
+
+  // Attach mouse listeners for desktop simulation / pairing testing
+  screenContent.addEventListener('mousedown', startDrag);
+  window.addEventListener('mousemove', (e) => {
+    if (isPulling) moveDrag(e);
+  });
+  window.addEventListener('mouseup', () => {
+    if (isPulling) endDrag();
+  });
 }
