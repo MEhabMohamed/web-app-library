@@ -3,6 +3,7 @@ let isAdmin = false;
 let isEditMode = false;
 let apps = [];
 let draggedTile = null;
+let preventAppClick = false;
 
 // Dynamic API Base URL detection
 const API_BASE = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
@@ -318,6 +319,11 @@ function renderApps(appList) {
 
       // Click behavior
       tile.addEventListener('click', (e) => {
+        if (preventAppClick) {
+          preventAppClick = false;
+          e.preventDefault();
+          return;
+        }
         if (isAdmin && isEditMode) {
           e.preventDefault();
           return;
@@ -1144,6 +1150,7 @@ function initPullToRefresh() {
   if (!screenContent || !pullIndicator) return;
 
   let isPulling = false;
+  let isVerticalDrag = false;
   let startY = 0;
   let startX = 0;
   let pullDistance = 0;
@@ -1168,6 +1175,8 @@ function initPullToRefresh() {
     }
 
     isPulling = true;
+    isVerticalDrag = false;
+    preventAppClick = false;
     startY = e.clientY || (e.touches && e.touches[0].clientY);
     startX = e.clientX || (e.touches && e.touches[0].clientX);
     pullDistance = 0;
@@ -1186,13 +1195,28 @@ function initPullToRefresh() {
     const diffY = currentY - startY;
     const diffX = currentX - startX;
 
-    // Pulling up is standard scrolling, ignore it
-    if (diffY <= 0) return;
-
-    // If movement is predominantly horizontal, cancel pull to let swipe pagination work
-    if (Math.abs(diffX) > Math.abs(diffY)) {
-      cancelDrag();
-      return;
+    // Only determine direction once we have moved a bit (e.g. 8 pixels)
+    if (!isVerticalDrag) {
+      const distanceX = Math.abs(diffX);
+      const distanceY = Math.abs(diffY);
+      
+      if (distanceX > 8 || distanceY > 8) {
+        if (distanceX > distanceY) {
+          // It's a horizontal swipe, cancel pull-to-refresh
+          cancelDrag();
+          return;
+        } else if (diffY > 0) {
+          // Locked in as a vertical pull!
+          isVerticalDrag = true;
+        } else {
+          // Pulling up, ignore
+          cancelDrag();
+          return;
+        }
+      } else {
+        // Not moved enough to determine direction, wait for next event
+        return;
+      }
     }
 
     // Prevent default scroll behavior
@@ -1203,6 +1227,11 @@ function initPullToRefresh() {
 
     // Apply visual translation
     screenContent.style.transform = `translateY(${pullDistance}px)`;
+    
+    // Lock app clicks since drag is verified
+    if (pullDistance > 10) {
+      preventAppClick = true;
+    }
     
     // Scale, rotate, and fade indicator
     pullIndicator.style.opacity = Math.min(1, pullDistance / PULL_THRESHOLD);
@@ -1271,6 +1300,13 @@ function initPullToRefresh() {
     pullIndicator.classList.remove('ready');
     pullIndicator.classList.remove('refreshing');
   };
+
+  // Prevent browser native image dragging when not in edit mode
+  screenContent.addEventListener('dragstart', (e) => {
+    if (!isEditMode) {
+      e.preventDefault();
+    }
+  });
 
   // Attach touch listeners
   screenContent.addEventListener('touchstart', startDrag, { passive: false });
