@@ -1,3 +1,4 @@
+<<<<<<< Updated upstream
 import express from 'express';
 import cors from 'cors';
 import multer from 'multer';
@@ -418,15 +419,35 @@ app.get('*', (req, res) => {
 
 // Initialize database setup & start server
 const startServer = async () => {
+=======
+import { createApp } from './app.js';
+import { env } from './lib/config/env.js';
+import { logger } from './lib/logger/logger.js';
+import { initStorage } from './storage.js';
+
+async function startServer() {
+>>>>>>> Stashed changes
   try {
     await setupTables();
   } catch (err) {
+<<<<<<< Updated upstream
     console.error('Database setup failed. Running in degraded mode:', err.message);
+=======
+    logger.error('Storage setup failed', { error: err.message });
+>>>>>>> Stashed changes
   }
-  
-  app.listen(PORT, () => {
-    console.log(`Server running on port ${PORT}`);
+
+  const app = createApp();
+  const server = app.listen(env.port, () => {
+    logger.info('Web App Library server started', { port: env.port, env: env.nodeEnv });
   });
-};
+
+  const shutdown = (signal) => {
+    logger.info('Graceful shutdown initiated', { signal });
+    server.close(() => process.exit(0));
+  };
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
+}
 
 startServer();
