@@ -4,3 +4,4 @@ history.md
 public/uploads/*
 !public/uploads/.gitkeep
 render.yaml
+SEEDED_USERS.md
