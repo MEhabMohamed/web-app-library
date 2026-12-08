@@ -11,7 +11,7 @@ A responsive, high-end mobile-lookalike web application that acts as a launcher 
 - **Alphanumeric Password Unlock**: Slide up the Admin Panel from the footer and input the password to unlock administrative permissions.
 - **iOS-style Jiggle & Delete**: In Admin mode, app icons jiggle dynamically and display a red delete badge to remove the shortcut.
 - **Drag & Drop Ordering**: Rearrange apps directly in Edit Mode by dragging, and the new positions automatically persist.
-- **Self-contained File Storage**: All data, settings, active shortcuts, and pending moderation requests are persisted directly in `web-app.json`.
+- **Self-contained File Storage**: Active shortcuts and pending moderation requests are persisted in `web-app.json`, while hashed admin credentials are isolated in gitignored `data/admin-auth.json`.
 
 ## Installation & Setup
 
@@ -19,7 +19,8 @@ A responsive, high-end mobile-lookalike web application that acts as a launcher 
    ```env
    PORT=5000
    DATA_FILE_PATH=./web-app.json
-   ADMIN_PASSWORD=Domm@9090
+   ADMIN_AUTH_FILE_PATH=./data/admin-auth.json
+   ADMIN_PASSWORD=your_initial_admin_password
    JWT_SECRET=your_secret_jwt_key
    EMAIL_USER=your_email@gmail.com
    EMAIL_PASS=your_email_app_password

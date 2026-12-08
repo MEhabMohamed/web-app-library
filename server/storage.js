@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -12,6 +13,44 @@ const __dirname = path.dirname(__filename);
 const DATA_FILE_PATH = process.env.DATA_FILE_PATH 
   ? path.resolve(process.env.DATA_FILE_PATH)
   : path.join(__dirname, '../web-app.json');
+
+function getAdminAuthFilePath() {
+  return process.env.ADMIN_AUTH_FILE_PATH
+    ? path.resolve(process.env.ADMIN_AUTH_FILE_PATH)
+    : path.join(__dirname, '../data/admin-auth.json');
+}
+
+export function getAdminPasswordHash() {
+  try {
+    const authPath = getAdminAuthFilePath();
+    if (!fs.existsSync(authPath)) {
+      return null;
+    }
+    const parsed = JSON.parse(fs.readFileSync(authPath, 'utf8'));
+    return typeof parsed.admin_password === 'string' && parsed.admin_password.trim()
+      ? parsed.admin_password
+      : null;
+  } catch (err) {
+    console.error('Error reading admin auth file:', err.message);
+    return null;
+  }
+}
+
+export function setAdminPasswordHash(hash) {
+  const authPath = getAdminAuthFilePath();
+  const dir = path.dirname(authPath);
+  if (!fs.existsSync(dir)) {
+    fs.mkdirSync(dir, { recursive: true });
+  }
+  const tempPath = `${authPath}.tmp.${Date.now()}.${crypto.randomBytes(6).toString('hex')}`;
+  const payload = JSON.stringify(
+    { admin_password: hash, updated_at: new Date().toISOString() },
+    null,
+    2
+  );
+  fs.writeFileSync(tempPath, payload, { encoding: 'utf8', mode: 0o600 });
+  fs.renameSync(tempPath, authPath);
+}
 
 // Helper to safely read JSON store
 export function readData() {
@@ -46,7 +85,7 @@ export function writeData(data) {
   if (!fs.existsSync(dir)) {
     fs.mkdirSync(dir, { recursive: true });
   }
-  const tempPath = `${DATA_FILE_PATH}.tmp.${Date.now()}`;
+  const tempPath = `${DATA_FILE_PATH}.tmp.${Date.now()}.${crypto.randomBytes(6).toString('hex')}`;
   const serialized = JSON.stringify(data, null, 2);
   fs.writeFileSync(tempPath, serialized, 'utf8');
   fs.renameSync(tempPath, DATA_FILE_PATH);
@@ -72,12 +111,23 @@ export async function initStorage() {
     modified = true;
   }
 
-  if (!data.settings.admin_password) {
-    console.log('Seeding initial admin password in storage...');
-    const initialPassword = process.env.ADMIN_PASSWORD || 'Domm@9090';
-    const salt = await bcrypt.genSalt(10);
-    data.settings.admin_password = await bcrypt.hash(initialPassword, salt);
+  if (data.settings.admin_password) {
+    if (!getAdminPasswordHash()) {
+      setAdminPasswordHash(data.settings.admin_password);
+    }
+    delete data.settings.admin_password;
     modified = true;
+  }
+
+  if (!getAdminPasswordHash()) {
+    const initialPassword = process.env.ADMIN_PASSWORD && process.env.ADMIN_PASSWORD.trim();
+    if (!initialPassword) {
+      throw new Error('ADMIN_PASSWORD environment variable is required to initialize admin credentials');
+    }
+    console.log('Seeding initial admin password in separate auth storage...');
+    const salt = await bcrypt.genSalt(10);
+    const hashed = await bcrypt.hash(initialPassword, salt);
+    setAdminPasswordHash(hashed);
   }
 
   if (!Array.isArray(data.apps)) {

@@ -1,5 +1,6 @@
 node_modules
 .env
+data/
 history.md
 public/uploads/*
 !public/uploads/.gitkeep

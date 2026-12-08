@@ -10,8 +10,8 @@ import dotenv from 'dotenv';
 import nodemailer from 'nodemailer';
 import { 
   initStorage, 
-  getSetting, 
-  setSetting, 
+  getAdminPasswordHash,
+  setAdminPasswordHash,
   getApps, 
   addApp, 
   updateApp, 
@@ -23,10 +23,9 @@ import {
   checkStorageStatus 
 } from './storage.js';
 import { verifyAdminToken } from './middleware.js';
+import { getJwtSecret } from './config.js';
 
 dotenv.config();
-
-const JWT_SECRET = process.env.JWT_SECRET || 'web_app_library_jwt_secret_key_2026_antigravity!';
 
 // Configure SMTP email transporter using Gmail credentials
 const transporter = nodemailer.createTransport({
@@ -89,7 +88,8 @@ app.post('/api/auth/login', async (req, res) => {
   }
 
   try {
-    const hashedPassword = getSetting('admin_password');
+    const jwtSecret = getJwtSecret();
+    const hashedPassword = getAdminPasswordHash();
     if (!hashedPassword) {
       return res.status(500).json({ error: 'Admin settings not initialized' });
     }
@@ -99,7 +99,7 @@ app.post('/api/auth/login', async (req, res) => {
       return res.status(401).json({ error: 'Incorrect passcode' });
     }
 
-    const token = jwt.sign({ admin: true }, JWT_SECRET, { expiresIn: '24h' });
+    const token = jwt.sign({ admin: true }, jwtSecret, { expiresIn: '24h' });
     res.json({ token });
   } catch (err) {
     console.error('Login error:', err.message);
@@ -115,7 +115,7 @@ app.post('/api/auth/change-password', verifyAdminToken, async (req, res) => {
   }
 
   try {
-    const hashedPassword = getSetting('admin_password');
+    const hashedPassword = getAdminPasswordHash();
     if (!hashedPassword) {
       return res.status(500).json({ error: 'Admin settings not initialized' });
     }
@@ -127,7 +127,7 @@ app.post('/api/auth/change-password', verifyAdminToken, async (req, res) => {
 
     const salt = await bcrypt.genSalt(10);
     const newHash = await bcrypt.hash(newPassword, salt);
-    setSetting('admin_password', newHash);
+    setAdminPasswordHash(newHash);
 
     res.json({ message: 'Passcode changed successfully' });
   } catch (err) {
@@ -167,7 +167,7 @@ app.post('/api/apps', upload.single('thumbnailFile'), (req, res) => {
   if (authHeader && authHeader.startsWith('Bearer ')) {
     const token = authHeader.split(' ')[1];
     try {
-      jwt.verify(token, JWT_SECRET);
+      jwt.verify(token, getJwtSecret());
       isRequestAdmin = true;
     } catch (err) {
       // Invalid token, treat as guest suggestion
@@ -204,6 +204,22 @@ app.post('/api/apps', upload.single('thumbnailFile'), (req, res) => {
   }
 });
 
+// Reorder Apps
+app.put('/api/apps/reorder', verifyAdminToken, (req, res) => {
+  const { orders } = req.body; // Array of { id, position }
+  if (!orders || !Array.isArray(orders)) {
+    return res.status(400).json({ error: 'Invalid reorder body' });
+  }
+
+  try {
+    reorderApps(orders);
+    res.json({ message: 'Apps reordered successfully' });
+  } catch (err) {
+    console.error('Reorder error:', err.message);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
 // Edit App shortcut details (requires Admin auth)
 app.put('/api/apps/:id', verifyAdminToken, upload.single('thumbnailFile'), (req, res) => {
   const { id } = req.params;
@@ -232,22 +248,6 @@ app.put('/api/apps/:id', verifyAdminToken, upload.single('thumbnailFile'), (req,
   }
 });
 
-// Reorder Apps
-app.put('/api/apps/reorder', verifyAdminToken, (req, res) => {
-  const { orders } = req.body; // Array of { id, position }
-  if (!orders || !Array.isArray(orders)) {
-    return res.status(400).json({ error: 'Invalid reorder body' });
-  }
-
-  try {
-    reorderApps(orders);
-    res.json({ message: 'Apps reordered successfully' });
-  } catch (err) {
-    console.error('Reorder error:', err.message);
-    res.status(500).json({ error: 'Server error' });
-  }
-});
-
 // Delete App
 app.delete('/api/apps/:id', verifyAdminToken, (req, res) => {
   const { id } = req.params;
@@ -261,8 +261,9 @@ app.delete('/api/apps/:id', verifyAdminToken, (req, res) => {
     // Clean up local thumbnail upload if applicable
     if (deleted.thumbnail && deleted.thumbnail.startsWith('/uploads/')) {
       const filename = deleted.thumbnail.replace('/uploads/', '');
-      const filePath = path.join(uploadDir, filename);
-      if (fs.existsSync(filePath)) {
+      const resolvedUploadDir = path.resolve(uploadDir);
+      const filePath = path.resolve(resolvedUploadDir, path.basename(filename));
+      if (filePath.startsWith(resolvedUploadDir + path.sep) && fs.existsSync(filePath)) {
         fs.unlinkSync(filePath);
       }
     }
@@ -364,22 +365,41 @@ app.post('/api/pending-apps/:id/reject', verifyAdminToken, (req, res) => {
   }
 });
 
+// JSON 404 handler for unmatched API routes
+app.use('/api', (req, res) => {
+  res.status(404).json({ error: 'Not found' });
+});
+
 // Serve frontend SPA for unmatched paths
 app.get('*', (req, res) => {
   res.sendFile(path.join(__dirname, '../public/index.html'));
 });
 
-// Initialize file storage & start server
-const startServer = async () => {
-  try {
-    await initStorage();
-  } catch (err) {
-    console.error('Storage setup failed:', err.message);
+// Express JSON error middleware (including Multer upload errors)
+app.use((err, req, res, _next) => {
+  if (err instanceof multer.MulterError) {
+    return res.status(400).json({ error: err.message });
   }
-  
-  app.listen(PORT, () => {
+  if (err && typeof err.message === 'string' && err.message.includes('Only images are allowed')) {
+    return res.status(400).json({ error: err.message });
+  }
+  console.error('Unhandled error:', err?.message || err);
+  const status = err?.statusCode && err.statusCode >= 400 && err.statusCode < 600 ? err.statusCode : 500;
+  return res.status(status).json({ error: status < 500 && err?.message ? err.message : 'Server error' });
+});
+
+// Initialize file storage & start server (fail closed if storage/auth initialization fails)
+export const startServer = async () => {
+  await initStorage();
+  return app.listen(PORT, () => {
     console.log(`Server running on port ${PORT}`);
   });
 };
 
-startServer();
+const isMainModule = process.argv[1] && path.resolve(process.argv[1]) === __filename;
+if (isMainModule && process.env.NODE_ENV !== 'test') {
+  startServer();
+}
+
+export { app };
+export default app;

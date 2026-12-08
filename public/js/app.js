@@ -10,6 +10,29 @@ const API_BASE = (window.location.hostname === 'localhost' || window.location.ho
   ? (window.location.port === '5000' ? '' : 'http://localhost:5000')
   : (window.location.protocol === 'file:' ? 'http://localhost:5000' : '');
 
+const DEFAULT_THUMBNAIL = 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=128&h=128&fit=crop&q=80';
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function isSafeHttpUrl(url) {
+  return typeof url === 'string' && /^https?:\/\//i.test(url.trim());
+}
+
+function getSafeImageSrc(thumbnail) {
+  if (typeof thumbnail !== 'string' || !thumbnail.trim()) return DEFAULT_THUMBNAIL;
+  const trimmed = thumbnail.trim();
+  if (trimmed.startsWith('/uploads/')) return `${API_BASE}${trimmed}`;
+  if (/^https?:\/\//i.test(trimmed) || /^data:image\//i.test(trimmed)) return trimmed;
+  return DEFAULT_THUMBNAIL;
+}
+
 // DOM Elements
 const appsContainer = document.getElementById('apps-container');
 const searchInput = document.getElementById('search-input');
@@ -277,6 +300,9 @@ function renderApps(appList) {
     pages.push(appList.slice(i, i + pageSize));
   }
 
+  const isSearchActive = Boolean(searchInput && searchInput.value.trim().length > 0);
+  const canReorder = isAdmin && isEditMode && !isSearchActive;
+
   pages.forEach((pageApps, pageIndex) => {
     const pageGrid = document.createElement('div');
     pageGrid.className = 'page-grid';
@@ -288,33 +314,33 @@ function renderApps(appList) {
       if (isAdmin && isEditMode) {
         tile.classList.add('jiggling');
       }
-      tile.setAttribute('draggable', (isAdmin && isEditMode) ? 'true' : 'false');
+      tile.setAttribute('draggable', canReorder ? 'true' : 'false');
       tile.setAttribute('data-id', app.id);
       tile.setAttribute('data-position', app.position);
 
+      const safeId = Number(app.id);
       // Delete & Edit badges
       let actionBadgesHtml = '';
       if (isAdmin && isEditMode) {
         actionBadgesHtml = `
-          <div class="delete-badge" onclick="deleteApp(event, ${app.id})" title="Delete shortcut">
+          <div class="delete-badge" onclick="deleteApp(event, ${safeId})" title="Delete shortcut">
             <i data-lucide="trash-2"></i>
           </div>
-          <div class="edit-badge" onclick="openEditModal(event, ${app.id})" title="Edit shortcut">
+          <div class="edit-badge" onclick="openEditModal(event, ${safeId})" title="Edit shortcut">
             <i data-lucide="edit-3"></i>
           </div>
         `;
       }
 
-      const thumbnailSrc = app.thumbnail.startsWith('/uploads/') 
-        ? `${API_BASE}${app.thumbnail}` 
-        : app.thumbnail;
+      const thumbnailSrc = getSafeImageSrc(app.thumbnail);
+      const safeName = escapeHtml(app.name);
 
       tile.innerHTML = `
         ${actionBadgesHtml}
         <div class="icon-wrapper">
-          <img src="${thumbnailSrc}" alt="${app.name}" onerror="this.src='https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=128&h=128&fit=crop&q=80'">
+          <img src="${escapeHtml(thumbnailSrc)}" alt="${safeName}" onerror="this.src='${DEFAULT_THUMBNAIL}'">
         </div>
-        <span class="app-label">${app.name}</span>
+        <span class="app-label">${safeName}</span>
       `;
 
       // Click behavior
@@ -329,11 +355,13 @@ function renderApps(appList) {
           return;
         }
         if (e.target.closest('.delete-badge') || e.target.closest('.edit-badge')) return;
-        window.open(app.link, '_blank');
+        if (isSafeHttpUrl(app.link)) {
+          window.open(app.link, '_blank', 'noopener,noreferrer');
+        }
       });
 
-      // Drag and Drop Event Listeners
-      if (isAdmin && isEditMode) {
+      // Drag and Drop Event Listeners (disabled while search filter is non-empty)
+      if (canReorder) {
         tile.addEventListener('dragstart', handleDragStart);
         tile.addEventListener('dragover', handleDragOver);
         tile.addEventListener('dragleave', handleDragLeave);
@@ -469,6 +497,7 @@ function handleDragEnd() {
 
 // Save position indices in DB
 async function saveNewOrder() {
+  if (searchInput && searchInput.value.trim().length > 0) return;
   const token = localStorage.getItem('admin_token');
   if (!token) return;
 
@@ -778,7 +807,7 @@ function showToast(message, type = 'info') {
 
   toast.innerHTML = `
     <i data-lucide="${iconName}"></i>
-    <span>${message}</span>
+    <span>${escapeHtml(message)}</span>
   `;
 
   container.appendChild(toast);
@@ -867,22 +896,25 @@ function renderPendingRequests(requests) {
     const item = document.createElement('div');
     item.className = 'request-item';
 
-    const thumbnailSrc = req.thumbnail.startsWith('/uploads/') 
-      ? `${API_BASE}${req.thumbnail}` 
-      : req.thumbnail;
+    const thumbnailSrc = getSafeImageSrc(req.thumbnail);
+    const safeName = escapeHtml(req.name);
+    const safeLinkText = escapeHtml(req.link);
+    const safeHref = isSafeHttpUrl(req.link) ? escapeHtml(req.link) : '#';
+    const safeEmail = escapeHtml(req.email);
+    const safeId = Number(req.id);
 
     item.innerHTML = `
-      <img class="request-thumb" src="${thumbnailSrc}" alt="${req.name}" onerror="this.src='https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=128&h=128&fit=crop&q=80'">
+      <img class="request-thumb" src="${escapeHtml(thumbnailSrc)}" alt="${safeName}" onerror="this.src='${DEFAULT_THUMBNAIL}'">
       <div class="request-details">
-        <span class="request-name" title="${req.name}">${req.name}</span>
-        <a href="${req.link}" target="_blank" class="request-link" title="${req.link}">${req.link}</a>
-        <span class="request-email" title="Requester: ${req.email}">${req.email}</span>
+        <span class="request-name" title="${safeName}">${safeName}</span>
+        <a href="${safeHref}" target="_blank" rel="noopener noreferrer" class="request-link" title="${safeLinkText}">${safeLinkText}</a>
+        <span class="request-email" title="Requester: ${safeEmail}">${safeEmail}</span>
       </div>
       <div class="request-actions">
-        <button class="req-btn approve" onclick="approveRequest(${req.id})" title="Approve Request">
+        <button class="req-btn approve" onclick="approveRequest(${safeId})" title="Approve Request">
           <i data-lucide="check"></i>
         </button>
-        <button class="req-btn reject" onclick="rejectRequest(${req.id})" title="Reject Request">
+        <button class="req-btn reject" onclick="rejectRequest(${safeId})" title="Reject Request">
           <i data-lucide="x"></i>
         </button>
       </div>
@@ -969,7 +1001,7 @@ function openEditModal(e, id) {
   resetEditDropZone();
 
   // Determine thumbnail type toggle
-  const isUrl = appToEdit.thumbnail.startsWith('http') && !appToEdit.thumbnail.startsWith(API_BASE);
+  const isUrl = typeof appToEdit.thumbnail === 'string' && appToEdit.thumbnail.startsWith('http') && (!API_BASE || !appToEdit.thumbnail.startsWith(API_BASE));
   if (isUrl) {
     document.getElementById('edit-thumb-type-url').checked = true;
     toggleEditThumbInput('url');

@@ -1,7 +1,5 @@
 {
-  "settings": {
-    "admin_password": "$2a$10$WjGXzanTAPYZXS39VxLxCOPtoLw/bvoV7e3ILUctyCMZ5/qGrfMDa"
-  },
+  "settings": {},
   "apps": [
     {
       "id": 1,

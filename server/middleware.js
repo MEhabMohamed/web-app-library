@@ -1,9 +1,8 @@
 import jwt from 'jsonwebtoken';
 import dotenv from 'dotenv';
+import { getJwtSecret } from './config.js';
 
 dotenv.config();
-
-const JWT_SECRET = process.env.JWT_SECRET || 'web_app_library_jwt_secret_key_2026_antigravity!';
 
 export function verifyAdminToken(req, res, next) {
   const authHeader = req.headers['authorization'];
@@ -13,8 +12,15 @@ export function verifyAdminToken(req, res, next) {
     return res.status(401).json({ error: 'Access denied. No token provided.' });
   }
 
+  let secret;
   try {
-    const verified = jwt.verify(token, JWT_SECRET);
+    secret = getJwtSecret();
+  } catch (err) {
+    return res.status(500).json({ error: 'Server authentication configuration error.' });
+  }
+
+  try {
+    const verified = jwt.verify(token, secret);
     req.admin = verified;
     next();
   } catch (err) {
